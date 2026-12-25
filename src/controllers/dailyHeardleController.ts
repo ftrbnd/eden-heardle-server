@@ -5,6 +5,7 @@ import prisma from '../lib/prisma';
 import { GuessedSong } from '@prisma/client';
 import { LeaderboardStats } from '../utils/schema';
 import { announcementSchema, redis } from '../lib/redis';
+import { cacheLeaderboard, getCachedLeaderboard } from '../lib/leaderboardCache';
 
 // Don't mark as async in order to immediately send response to client
 export const retryDailyHeardle = (_req: Request, res: Response) => {
@@ -92,9 +93,26 @@ const guessStatuses = (songs: GuessedSong[]): string[] => {
 
 export const getLeaderboard = async (_req: Request, res: Response) => {
   try {
+    const cached = await getCachedLeaderboard();
+    if (cached) return res.json({ leaderboard: cached });
+
+    // fetch every user's guesses up front rather than querying once per user
     const allStats = await prisma.statistics.findMany({
       include: {
-        user: true
+        user: {
+          // only expose public profile fields, never email
+          select: {
+            id: true,
+            name: true,
+            image: true,
+            earlySupporter: true,
+            guesses: {
+              include: {
+                songs: true
+              }
+            }
+          }
+        }
       }
     });
     if (!allStats) return res.json({ error: 'Failed to find leaderboard stats' }).status(404);
@@ -108,15 +126,7 @@ export const getLeaderboard = async (_req: Request, res: Response) => {
     };
 
     for (const userStat of allStats) {
-      const userGuesses = await prisma.guesses.findUnique({
-        where: {
-          userId: userStat.userId
-        },
-        select: {
-          songs: true,
-          user: true
-        }
-      });
+      const { guesses: userGuesses, ...user } = userStat.user;
 
       if (!userGuesses) return res.json({ error: 'Failed to find user guesses from userStat' }).status(404);
 
@@ -124,7 +134,7 @@ export const getLeaderboard = async (_req: Request, res: Response) => {
       if (userGuesses.songs.length === 6 || userGuesses.songs.at(-1)?.correctStatus === 'CORRECT') {
         leaderboard.today.push({
           data: guessStatuses(userGuesses.songs),
-          user: userGuesses.user,
+          user,
           type: 'Today'
         });
       }
@@ -133,13 +143,13 @@ export const getLeaderboard = async (_req: Request, res: Response) => {
       if (userStat.gamesPlayed >= 2) {
         leaderboard.winPercentages.push({
           data: Math.round(((userStat?.gamesWon ?? 0) / (userStat?.gamesPlayed || 1)) * 100),
-          user: userGuesses.user,
+          user,
           type: 'WinPct'
         });
 
         leaderboard.accuracies.push({
           data: Math.round(((userStat.accuracy ?? 0) / (userStat.gamesPlayed * 6)) * 100),
-          user: userGuesses.user,
+          user,
           type: 'Accuracy'
         });
       }
@@ -148,7 +158,7 @@ export const getLeaderboard = async (_req: Request, res: Response) => {
       if (userStat.currentStreak >= 2) {
         leaderboard.currentStreaks.push({
           data: userStat.currentStreak,
-          user: userGuesses.user,
+          user,
           type: 'CurStrk'
         });
       }
@@ -157,7 +167,7 @@ export const getLeaderboard = async (_req: Request, res: Response) => {
       if (userStat.maxStreak >= 2) {
         leaderboard.maxStreaks.push({
           data: userStat.maxStreak,
-          user: userGuesses.user,
+          user,
           type: 'MaxStrk'
         });
       }
@@ -173,6 +183,8 @@ export const getLeaderboard = async (_req: Request, res: Response) => {
     leaderboard.accuracies.sort((a, b) => b.data - a.data);
     leaderboard.currentStreaks.sort((a, b) => b.data - a.data);
     leaderboard.maxStreaks.sort((a, b) => b.data - a.data);
+
+    await cacheLeaderboard(leaderboard);
 
     res.json({ leaderboard });
   } catch (error: any) {

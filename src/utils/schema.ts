@@ -12,33 +12,35 @@ export const deleteSchema = z.object({
   userId: z.string()
 });
 
+type LeaderboardUser = Pick<User, 'id' | 'name' | 'image' | 'earlySupporter'>;
+
 interface TodayStat {
   data: string[];
-  user: User;
+  user: LeaderboardUser;
   type: 'Today';
 }
 
 interface WinPctStat {
   data: number;
-  user: User;
+  user: LeaderboardUser;
   type: 'WinPct';
 }
 
 interface AccuracyStat {
   data: number;
-  user: User;
+  user: LeaderboardUser;
   type: 'Accuracy';
 }
 
 interface CurStrkStat {
   data: number;
-  user: User;
+  user: LeaderboardUser;
   type: 'CurStrk';
 }
 
 interface MaxStrkStat {
   data: number;
-  user: User;
+  user: LeaderboardUser;
   type: 'MaxStrk';
 }
 export interface LeaderboardStats {
