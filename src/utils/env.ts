@@ -22,6 +22,8 @@ const envSchema = z.object({
   WHITELISTED_DOMAINS: z.string(),
   WEBHOOK_URL: z.string().url(),
   DISCORD_TOKEN: z.string(),
+  // bot token used to refresh user avatars; the refresh is skipped without it
+  DISCORD_BOT_TOKEN: z.string().optional(),
   REDIS_URL: z.string().url(),
 
   VERCEL_WEBHOOK_SECRET: z.string(),
