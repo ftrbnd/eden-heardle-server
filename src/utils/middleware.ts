@@ -26,7 +26,7 @@ export const tokenExtractor: RequestHandler = (req, res, next) => {
   if (!authorization.startsWith('Bearer ')) return res.status(403).json({ error: 'Bearer token required' });
 
   const token = authorization.replace('Bearer ', '');
-  if (token !== env.DISCORD_TOKEN) return res.status(403).json({ error: 'Invalid token' });
+  if (token !== env.DISCORD_CLIENT_SECRET) return res.status(403).json({ error: 'Invalid token' });
 
   next();
 };

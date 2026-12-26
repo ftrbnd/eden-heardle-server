@@ -28,19 +28,15 @@ export async function updateStatistics(payload: Statistics) {
 
 async function updateUserStreak(user: User, guessedCorrectly: boolean) {
   if (!guessedCorrectly) {
-    const prevStats = await prisma.statistics.findUnique({
+    // only the streak, so the rest of their statistics can't be overwritten with old values
+    await prisma.statistics.update({
       where: {
         userId: user.id
+      },
+      data: {
+        currentStreak: 0
       }
     });
-    if (!prevStats) throw new Error("Failed to find this user's statistics");
-
-    const newStats: Statistics = {
-      ...prevStats,
-      currentStreak: 0
-    };
-
-    updateStatistics(newStats);
   }
 }
 
@@ -48,7 +44,7 @@ export async function updateAllStreaks() {
   const users = await prisma.user.findMany();
   for (const user of users) {
     const guessedCorrectly = await userGuessedCorrectly(user);
-    updateUserStreak(user, guessedCorrectly);
+    await updateUserStreak(user, guessedCorrectly);
   }
 }
 
