@@ -23,12 +23,12 @@ heardlesRouter.get('/leaderboard', tokenExtractor, getLeaderboard);
 
 heardlesRouter.patch('/announcement', tokenExtractor, setAnnouncement);
 
+// FROM THE HEARDLE CLIENT'S SERVER, which has checked who is signed in:
+heardlesRouter.post('/custom', tokenExtractor, createCustomHeardle);
+
+heardlesRouter.delete('/custom', tokenExtractor, deleteCustomHeardle);
+
 // FROM HEARDLE CLIENT:
-heardlesRouter.options('/custom', whitelistCheck);
-
-heardlesRouter.post('/custom', whitelistCheck, createCustomHeardle);
-
-heardlesRouter.delete('/custom', whitelistCheck, deleteCustomHeardle);
 
 heardlesRouter.get('/unlimited', whitelistCheck, getUnlimitedHeardle);
 
