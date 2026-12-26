@@ -7,6 +7,9 @@ import { LeaderboardStats } from '../utils/schema';
 import { announcementSchema, redis } from '../lib/redis';
 import { cacheLeaderboard, getCachedLeaderboard } from '../lib/leaderboardCache';
 
+// at most one decimal place, so whole numbers stay whole
+const toPercent = (ratio: number) => Math.round(ratio * 1000) / 10;
+
 // Don't mark as async in order to immediately send response to client
 export const retryDailyHeardle = (_req: Request, res: Response) => {
   try {
@@ -142,13 +145,13 @@ export const getLeaderboard = async (_req: Request, res: Response) => {
       // win percentages and accuracies (minimum of 2 games played)
       if (userStat.gamesPlayed >= 2) {
         leaderboard.winPercentages.push({
-          data: Math.round(((userStat?.gamesWon ?? 0) / (userStat?.gamesPlayed || 1)) * 100),
+          data: toPercent((userStat?.gamesWon ?? 0) / (userStat?.gamesPlayed || 1)),
           user,
           type: 'WinPct'
         });
 
         leaderboard.accuracies.push({
-          data: Math.round(((userStat.accuracy ?? 0) / (userStat.gamesPlayed * 6)) * 100),
+          data: toPercent((userStat.accuracy ?? 0) / (userStat.gamesPlayed * 6)),
           user,
           type: 'Accuracy'
         });
