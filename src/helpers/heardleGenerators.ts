@@ -2,6 +2,8 @@ import prisma from '../lib/prisma';
 import { downloadMp3 } from './downloadMp3';
 import { DailySong, Song, UnlimitedHeardle } from '@prisma/client';
 import { updateDatabase } from './updateDatabase';
+import { withDailyUpdateLock } from '../lib/dailyUpdateLock';
+import { clearCachedLeaderboard } from '../lib/leaderboardCache';
 import { Heardle, logger } from '../utils/logger';
 import supabase from '../lib/supabase';
 import { createEmbed, discordWebhook } from '../lib/webhook';
@@ -104,7 +106,10 @@ export async function setDailySong() {
     const randomStartTime = await getRandomStartTime(newDailySong, Heardle.Daily);
 
     const previousHeardle = (await downloadMp3(newDailySong, randomStartTime, Heardle.Daily)) as DailySong;
-    await updateDatabase();
+    await withDailyUpdateLock(async () => {
+      await updateDatabase();
+      await clearCachedLeaderboard();
+    });
 
     const embed = createEmbed(Heardle.Daily, `Successfully updated`, 0x32ff25).addFields([
       { name: 'Previous Song', value: previousHeardle.name, inline: true },

@@ -19,14 +19,22 @@ const options: CorsOptions = {
 
 export const whitelistCheck = cors(options);
 
-export const tokenExtractor: RequestHandler = (req, res, next) => {
-  const authorization = req.get('Authorization');
-  if (!authorization) return res.status(403).json({ error: 'Authorization token required' });
+const requireBearer =
+  (getExpected: () => string): RequestHandler =>
+  (req, res, next) => {
+    const authorization = req.get('Authorization');
+    if (!authorization) return res.status(403).json({ error: 'Authorization token required' });
 
-  if (!authorization.startsWith('Bearer ')) return res.status(403).json({ error: 'Bearer token required' });
+    if (!authorization.startsWith('Bearer ')) return res.status(403).json({ error: 'Bearer token required' });
 
-  const token = authorization.replace('Bearer ', '');
-  if (token !== env.DISCORD_TOKEN) return res.status(403).json({ error: 'Invalid token' });
+    const token = authorization.replace('Bearer ', '');
+    if (token !== getExpected()) return res.status(403).json({ error: 'Invalid token' });
 
-  next();
-};
+    next();
+  };
+
+// for the Discord bot
+export const tokenExtractor = requireBearer(() => env.DISCORD_TOKEN);
+
+// for the web app's server, which shares its Discord client secret
+export const webAppOnly = requireBearer(() => env.DISCORD_CLIENT_SECRET);
