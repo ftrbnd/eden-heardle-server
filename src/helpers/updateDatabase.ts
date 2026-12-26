@@ -1,51 +1,28 @@
-import { DailySong, Statistics, User } from '@prisma/client';
+import { DailySong } from '@prisma/client';
 import prisma from '../lib/prisma';
 import { Heardle, logger } from '../utils/logger';
 
-export async function userGuessedCorrectly(user: User): Promise<boolean> {
-  const dailyGuesses = await prisma.guesses.findUnique({
+// one query for everyone: going user by user took minutes, longer than guesses can stay blocked
+export async function updateAllStreaks() {
+  return await prisma.statistics.updateMany({
+    // users whose guesses don't include the correct song, including those with no guesses
     where: {
-      userId: user.id
+      user: {
+        guesses: {
+          isNot: {
+            songs: {
+              some: {
+                correctStatus: 'CORRECT'
+              }
+            }
+          }
+        }
+      }
     },
-    select: {
-      songs: true
+    data: {
+      currentStreak: 0
     }
   });
-  if (!dailyGuesses) throw new Error("Failed to find this user's guesses");
-
-  const guessedCorrectly = dailyGuesses.songs.some((guess) => guess.correctStatus === 'CORRECT');
-  return guessedCorrectly;
-}
-
-export async function updateStatistics(payload: Statistics) {
-  return await prisma.statistics.update({
-    where: {
-      userId: payload.userId
-    },
-    data: payload
-  });
-}
-
-async function updateUserStreak(user: User, guessedCorrectly: boolean) {
-  if (!guessedCorrectly) {
-    // only the streak, so the rest of their statistics can't be overwritten with old values
-    await prisma.statistics.update({
-      where: {
-        userId: user.id
-      },
-      data: {
-        currentStreak: 0
-      }
-    });
-  }
-}
-
-export async function updateAllStreaks() {
-  const users = await prisma.user.findMany();
-  for (const user of users) {
-    const guessedCorrectly = await userGuessedCorrectly(user);
-    await updateUserStreak(user, guessedCorrectly);
-  }
 }
 
 export async function resetGuesses() {

@@ -12,6 +12,7 @@ jest.mock('../src/helpers/downloadMp3');
 const api = supertest(app);
 // set here so the tests don't depend on a real secret
 env.DISCORD_CLIENT_SECRET = 'test-secret';
+env.DISCORD_TOKEN = 'bot-token';
 const AUTHORIZATION = 'Bearer test-secret';
 const API_ENDPOINT = '/api/heardles/custom';
 
@@ -80,6 +81,12 @@ describe(`Test ${API_ENDPOINT}`, () => {
 
         expect(response.status).toBe(403);
         expect(deletion.status).toBe(403);
+      });
+
+      it("doesn't accept the Discord bot's token", async () => {
+        const response = await api.post(API_ENDPOINT).set('Authorization', 'Bearer bot-token').send({ song: mockSongs[0], startTime: 0, userId: 'fakeid' });
+
+        expect(response.status).toBe(403);
       });
     });
 

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import { createCustomHeardle, deleteCustomHeardle } from '../controllers/customHeardleController';
 import { getUnlimitedHeardle, retryUnlimitedHeardle } from '../controllers/unlimitedHeardleController';
 import { getDailySong, getLeaderboard, getUserStatistics, retryDailyHeardle, setAnnouncement } from '../controllers/dailyHeardleController';
-import { tokenExtractor, whitelistCheck } from '../utils/middleware';
+import { tokenExtractor, webAppOnly, whitelistCheck } from '../utils/middleware';
 
 const heardlesRouter = Router();
 
@@ -24,9 +24,9 @@ heardlesRouter.get('/leaderboard', tokenExtractor, getLeaderboard);
 heardlesRouter.patch('/announcement', tokenExtractor, setAnnouncement);
 
 // FROM THE HEARDLE CLIENT'S SERVER, which has checked who is signed in:
-heardlesRouter.post('/custom', tokenExtractor, createCustomHeardle);
+heardlesRouter.post('/custom', webAppOnly, createCustomHeardle);
 
-heardlesRouter.delete('/custom', tokenExtractor, deleteCustomHeardle);
+heardlesRouter.delete('/custom', webAppOnly, deleteCustomHeardle);
 
 // FROM HEARDLE CLIENT:
 

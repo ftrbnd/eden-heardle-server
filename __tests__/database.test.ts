@@ -1,57 +1,18 @@
-import { Statistics } from '@prisma/client';
 import { prismaMock } from '../__mocks__/singleton';
-import { getNextDailySong, resetGuesses, updateAllStreaks, updateDailySong, updateStatistics, userGuessedCorrectly } from '../src/helpers/updateDatabase';
-import { mockGuessList, mockGuessListWrong, mockNextDailySong, mockStatistics, mockUser } from '../__mocks__/data';
+import { getNextDailySong, resetGuesses, updateAllStreaks, updateDailySong } from '../src/helpers/updateDatabase';
+import { mockNextDailySong } from '../__mocks__/data';
 
 describe('Test database interactions with Prisma mock', () => {
-  it('confirm that a user correctly guessed the Daily Heardle', async () => {
-    prismaMock.guesses.findUnique.mockResolvedValue(mockGuessList);
-
-    const guessedCorrectly = await userGuessedCorrectly(mockUser);
-    expect(guessedCorrectly).toBeTruthy();
-  });
-
-  it('confirm that a user failed to guess the Daily Heardle', async () => {
-    prismaMock.guesses.findUnique.mockResolvedValue(mockGuessListWrong);
-
-    const guessedCorrectly = await userGuessedCorrectly(mockUser);
-    expect(guessedCorrectly).toBeFalsy();
-  });
-
-  it("should reset a user's current streak", async () => {
-    const newStats: Statistics = {
-      ...mockStatistics,
-      currentStreak: 0
-    };
-
-    prismaMock.statistics.update.mockResolvedValue(newStats);
-    const resolvedStats = await updateStatistics(newStats);
-
-    expect(resolvedStats).toEqual({
-      id: 'mock-statistics',
-      userId: '0209',
-      accuracy: 6,
-      gamesPlayed: 12,
-      gamesWon: 12,
-      currentStreak: 0,
-      maxStreak: 12,
-      firstStreak: 0
-    });
-  });
-
-  it('should update all streaks', async () => {
-    prismaMock.user.findMany.mockResolvedValue([mockUser, mockUser, mockUser]);
-    const mockGuesses = prismaMock.guesses.findUnique.mockResolvedValueOnce(mockGuessList).mockResolvedValueOnce(mockGuessListWrong).mockResolvedValueOnce(mockGuessList);
-    prismaMock.statistics.findUnique.mockResolvedValue(mockStatistics);
-    const mockUpdate = prismaMock.statistics.update
-      .mockResolvedValueOnce(mockStatistics)
-      .mockResolvedValueOnce({ ...mockStatistics, currentStreak: 0 })
-      .mockResolvedValueOnce(mockStatistics);
+  it("should reset the streaks of users who didn't guess correctly", async () => {
+    prismaMock.statistics.updateMany.mockResolvedValue({ count: 1 });
 
     await updateAllStreaks();
 
-    expect(mockGuesses.mock.calls).toHaveLength(3);
-    expect(mockUpdate.mock.calls).toHaveLength(1); // only one users's streak had to be updated since only the middle user didn't correctly guess the Daily Heardle
+    expect(prismaMock.statistics.updateMany).toHaveBeenCalledTimes(1);
+    expect(prismaMock.statistics.updateMany).toHaveBeenCalledWith({
+      where: { user: { guesses: { isNot: { songs: { some: { correctStatus: 'CORRECT' } } } } } },
+      data: { currentStreak: 0 }
+    });
   });
 
   it('should reset all guesses', async () => {
