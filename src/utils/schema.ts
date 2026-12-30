@@ -16,6 +16,7 @@ type LeaderboardUser = Pick<User, 'id' | 'name' | 'image' | 'earlySupporter'>;
 
 interface TodayStat {
   data: string[];
+  completedAt: string | null;
   user: LeaderboardUser;
   type: 'Today';
 }

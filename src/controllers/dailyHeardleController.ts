@@ -137,6 +137,7 @@ export const getLeaderboard = async (_req: Request, res: Response) => {
       if (userGuesses.songs.length === 6 || userGuesses.songs.at(-1)?.correctStatus === 'CORRECT') {
         leaderboard.today.push({
           data: guessStatuses(userGuesses.songs),
+          completedAt: userGuesses.completedAt?.toISOString() ?? null,
           user,
           type: 'Today'
         });
@@ -176,12 +177,10 @@ export const getLeaderboard = async (_req: Request, res: Response) => {
       }
     }
 
-    leaderboard.today.sort((a, b) => {
-      const aIndex = a.data.indexOf('CORRECT');
-      const bIndex = b.data.indexOf('CORRECT');
+    // winners, then everyone else, each by finish time. ISO timestamps sort as text, and '~' puts entries without one last
+    const todayOrder = (entry: (typeof leaderboard.today)[number]) => `${entry.data.includes('CORRECT') ? 0 : 1}${entry.completedAt ?? '~'}`;
+    leaderboard.today.sort((a, b) => (todayOrder(a) < todayOrder(b) ? -1 : 1));
 
-      return (aIndex === -1 ? 99 : aIndex) - (bIndex === -1 ? 99 : bIndex); // if they didn't get the song, 'CORRECT' is not in any of their GuessedSongs, so return any number greater than 6 instead of -1
-    });
     leaderboard.winPercentages.sort((a, b) => b.data - a.data);
     leaderboard.accuracies.sort((a, b) => b.data - a.data);
     leaderboard.currentStreaks.sort((a, b) => b.data - a.data);
